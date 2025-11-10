@@ -21,6 +21,8 @@ app.use(express.json());
 app.use(cors({ origin: "*" }));
 
 
+
+
 // ✅ Clerk Middleware
 app.use(clerkMiddleware());
 

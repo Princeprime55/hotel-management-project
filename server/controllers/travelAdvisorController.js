@@ -15,38 +15,52 @@ export const getHotelsByDistrict = async (req, res) => {
 
     const options = {
       method: "GET",
-      url: "https://travel-advisor.p.rapidapi.com/locations/v2/auto-complete",
+      url: "https://travel-advisor.p.rapidapi.com/locations/search",
       params: {
         query: district,
+        limit: "10",
+        offset: "0",
+        units: "km",
+        location_id: "1",
+        currency: "USD",
+        sort: "relevance",
         lang: "en_US",
-        units: "km"
       },
       headers: {
         "x-rapidapi-key": process.env.RAPIDAPI_KEY,
-        "x-rapidapi-host": process.env.RAPIDAPI_HOST
-      }
+        "x-rapidapi-host": process.env.RAPIDAPI_HOST,
+      },
     };
 
     const response = await axios.request(options);
+    const data = response.data?.data || [];
 
-    // Extract hotel results
-    const hotels = response.data?.data?.Typeahead_autocomplete?.results || [];
-
-    const hotelList = hotels
-      .filter(item => item.detailsV2?.placeType === "HOTEL")
-      .map(item => ({
-        name: item.detailsV2.names.name,
-        location: item.detailsV2.names.location,
-        geo: item.detailsV2.geo,
-        image: item.detailsV2.cardPhoto?.sizes?.url_template?.replace("{width}", "400")?.replace("{height}", "300") || null
+    const hotels = data
+      .filter((item) => item.result_type === "lodging")
+      .map((item) => ({
+        name: item.result_object?.name || "Unnamed Hotel",
+        address: item.result_object?.address || "Address not available",
+        rating: item.result_object?.rating || "N/A",
+        photo:
+          item.result_object?.photo?.images?.medium?.url ||
+          "https://upload.wikimedia.org/wikipedia/commons/6/65/No-Image-Placeholder.svg",
       }));
 
-    res.json({ district, hotels: hotelList });
+    if (!hotels.length) {
+      return res
+        .status(200)
+        .json({ message: "No hotels found for this district", hotels: [] });
+    }
+
+    res.status(200).json({ district, hotels });
   } catch (error) {
-    console.error("❌ Error fetching hotels:", error.message);
+    console.error(
+      "❌ Error fetching hotels:",
+      error.response?.data || error.message
+    );
     res.status(500).json({
       error: "Server error",
-      message: error.message
+      message: error.response?.data || error.message,
     });
   }
 };
